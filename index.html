@@ -1,0 +1,1974 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<title>Claude Chat</title>
+<style>
+/* ============ tokens ============ */
+:root{
+  --sidebar-w:280px;
+  --radius:12px;
+  --radius-sm:8px;
+  --radius-lg:18px;
+  --font:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --dur:160ms;
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+html[data-theme="dark"]{
+  --bg:#262624;
+  --bg-soft:#2f2f2d;
+  --panel:#30302e;
+  --panel-2:#3a3a37;
+  --sidebar:#1f1e1d;
+  --sidebar-hover:#2c2b29;
+  --text:#f5f4ef;
+  --text-2:#d7d6ce;
+  --muted:#a3a29b;
+  --border:#3d3d3a;
+  --border-strong:#4d4d49;
+  --accent:#d97757;
+  --accent-hover:#e08a6d;
+  --accent-soft:rgba(217,119,87,.14);
+  --danger:#e5705f;
+  --ok:#5cbf8a;
+  --user-bubble:#3a3a37;
+  --code-bg:#1b1b1a;
+  --shadow:0 12px 32px rgba(0,0,0,.45);
+  --overlay:rgba(0,0,0,.55);
+}
+html[data-theme="light"]{
+  --bg:#faf9f5;
+  --bg-soft:#f2f1ea;
+  --panel:#ffffff;
+  --panel-2:#f7f6f1;
+  --sidebar:#f0eee6;
+  --sidebar-hover:#e7e5db;
+  --text:#1f1e1d;
+  --text-2:#3a3936;
+  --muted:#6b6a63;
+  --border:#e3e1d9;
+  --border-strong:#cfcdc3;
+  --accent:#c96442;
+  --accent-hover:#b25537;
+  --accent-soft:rgba(201,100,66,.12);
+  --danger:#c2483a;
+  --ok:#2f8f5b;
+  --user-bubble:#f0eee6;
+  --code-bg:#1b1b1a;
+  --shadow:0 12px 32px rgba(30,28,25,.14);
+  --overlay:rgba(40,38,34,.42);
+}
+
+/* ============ base ============ */
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;
+  font-family:var(--font);
+  font-size:15px;
+  line-height:1.6;
+  background:var(--bg);
+  color:var(--text);
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+  overscroll-behavior:none;
+}
+button,input,textarea,select{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;padding:0}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+::selection{background:var(--accent-soft)}
+.hidden{display:none !important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* scrollbars */
+*{scrollbar-width:thin;scrollbar-color:var(--border-strong) transparent}
+*::-webkit-scrollbar{width:10px;height:10px}
+*::-webkit-scrollbar-thumb{background:var(--border-strong);border-radius:20px;border:3px solid transparent;background-clip:content-box}
+*::-webkit-scrollbar-track{background:transparent}
+
+/* ============ layout ============ */
+#app{
+  display:grid;
+  grid-template-columns:var(--sidebar-w) minmax(0,1fr);
+  height:100dvh;
+  width:100%;
+}
+#app.collapsed{grid-template-columns:0 minmax(0,1fr)}
+#app.collapsed #sidebar{transform:translateX(-100%)}
+#sidebar{
+  background:var(--sidebar);
+  border-right:1px solid var(--border);
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+  transition:transform var(--dur) var(--ease);
+  padding-top:env(safe-area-inset-top);
+}
+#main{
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+  min-height:0;
+  position:relative;
+}
+
+/* ============ sidebar ============ */
+.sb-head{display:flex;align-items:center;gap:8px;padding:12px 12px 8px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;letter-spacing:.2px;color:var(--text)}
+.brand .dot{width:18px;height:18px;border-radius:6px;background:var(--accent);display:grid;place-items:center;color:#fff;font-size:11px;font-weight:700;flex:0 0 auto}
+.icon-btn{
+  width:36px;height:36px;border-radius:10px;display:grid;place-items:center;
+  color:var(--text-2);transition:background var(--dur),color var(--dur);flex:0 0 auto;
+}
+.icon-btn:hover{background:var(--sidebar-hover);color:var(--text)}
+.icon-btn:active{transform:scale(.96)}
+.icon-btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#newChatBtn{
+  margin:4px 12px 10px;height:42px;border-radius:var(--radius);background:var(--accent);
+  color:#fff;font-weight:600;font-size:14px;display:flex;align-items:center;justify-content:center;gap:8px;
+  transition:background var(--dur),transform var(--dur);
+}
+#newChatBtn:hover{background:var(--accent-hover)}
+#newChatBtn:active{transform:scale(.985)}
+#newChatBtn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
+.sb-scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:0 8px 8px;min-height:0}
+.sb-label{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);padding:10px 8px 6px;font-weight:600}
+.chat-item{
+  display:flex;align-items:center;gap:8px;width:100%;text-align:left;
+  padding:9px 8px;border-radius:10px;color:var(--text-2);font-size:13.5px;
+  transition:background var(--dur),color var(--dur);position:relative;
+}
+.chat-item:hover{background:var(--sidebar-hover);color:var(--text)}
+.chat-item.active{background:var(--sidebar-hover);color:var(--text);font-weight:500}
+.chat-item .ci-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-item .ci-more{opacity:0;width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:var(--muted);flex:0 0 auto}
+.chat-item:hover .ci-more,.chat-item.active .ci-more{opacity:1}
+.chat-item .ci-more:hover{background:var(--border);color:var(--text)}
+.ci-more svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2}
+.sb-empty{color:var(--muted);font-size:13px;padding:10px 10px 16px}
+.sb-foot{border-top:1px solid var(--border);padding:8px}
+.sb-row{display:flex;align-items:center;gap:8px;width:100%;padding:9px 8px;border-radius:10px;font-size:13.5px;color:var(--text-2);text-align:left}
+.sb-row:hover{background:var(--sidebar-hover);color:var(--text)}
+.sb-row svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.sb-row .grow{flex:1;min-width:0}
+.sb-row .sub{display:block;color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ============ topbar ============ */
+#topbar{
+  display:flex;align-items:center;gap:10px;padding:10px 14px;
+  border-bottom:1px solid var(--border);background:color-mix(in srgb,var(--bg) 86%,transparent);
+  backdrop-filter:blur(12px);position:sticky;top:0;z-index:20;min-height:54px;
+}
+#topbar .title{flex:1;min-width:0;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.model-chip{
+  display:flex;align-items:center;gap:6px;max-width:44vw;
+  padding:6px 11px;border-radius:999px;border:1px solid var(--border);
+  background:var(--panel);font-size:12.5px;color:var(--text-2);
+  transition:border-color var(--dur),background var(--dur);
+}
+.model-chip:hover{border-color:var(--border-strong);background:var(--panel-2)}
+.model-chip .mc-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:26vw}
+.model-chip svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2;flex:0 0 auto}
+.model-chip.warn{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 45%,transparent)}
+
+/* ============ messages ============ */
+#scroll{flex:1;overflow-y:auto;overflow-x:hidden;min-height:0;scroll-behavior:smooth}
+#messages{max-width:760px;margin:0 auto;padding:22px 18px 8px;display:flex;flex-direction:column;gap:18px}
+.msg{display:flex;flex-direction:column;gap:6px;animation:rise 180ms var(--ease)}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.msg.user{align-items:flex-end}
+.msg.user .body{
+  background:var(--user-bubble);border-radius:var(--radius-lg) var(--radius-lg) 6px var(--radius-lg);
+  padding:10px 14px;max-width:min(85%,620px);white-space:pre-wrap;word-break:break-word;
+}
+.msg.assistant .body{width:100%;word-break:break-word}
+.msg .who{font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);font-weight:600;padding:0 2px}
+.msg-attach{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px;justify-content:flex-end}
+.msg-attach img{max-width:170px;max-height:170px;border-radius:10px;border:1px solid var(--border);object-fit:cover;cursor:zoom-in}
+.file-pill{display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border-radius:9px;background:var(--bg-soft);border:1px solid var(--border);font-size:12.5px;color:var(--text-2);max-width:260px}
+.file-pill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-pill svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8;flex:0 0 auto}
+
+/* prose */
+.prose{font-size:15px;line-height:1.7;color:var(--text)}
+.prose>*:first-child{margin-top:0}
+.prose>*:last-child{margin-bottom:0}
+.prose p{margin:0 0 12px}
+.prose h1,.prose h2,.prose h3,.prose h4{margin:20px 0 10px;line-height:1.3;font-weight:650}
+.prose h1{font-size:1.42em}
+.prose h2{font-size:1.26em}
+.prose h3{font-size:1.12em}
+.prose h4{font-size:1em}
+.prose ul,.prose ol{margin:0 0 12px;padding-left:22px}
+.prose li{margin:4px 0}
+.prose li::marker{color:var(--muted)}
+.prose blockquote{margin:0 0 12px;padding:2px 0 2px 14px;border-left:3px solid var(--border-strong);color:var(--text-2)}
+.prose hr{border:0;border-top:1px solid var(--border);margin:18px 0}
+.prose code.inline{background:var(--bg-soft);border:1px solid var(--border);border-radius:6px;padding:1px 5px;font-family:var(--mono);font-size:.88em}
+.prose table{border-collapse:collapse;width:100%;margin:0 0 14px;font-size:13.5px;display:block;overflow-x:auto}
+.prose th,.prose td{border:1px solid var(--border);padding:7px 10px;text-align:left}
+.prose th{background:var(--bg-soft);font-weight:600}
+.codeblock{margin:0 0 14px;border-radius:var(--radius);overflow:hidden;border:1px solid var(--border);background:var(--code-bg)}
+.codeblock .cb-head{display:flex;align-items:center;gap:8px;padding:7px 10px;background:rgba(255,255,255,.05);border-bottom:1px solid rgba(255,255,255,.08)}
+.codeblock .cb-lang{font-size:11.5px;color:#b9b8b0;font-family:var(--mono);letter-spacing:.4px;text-transform:uppercase;flex:1}
+.codeblock .cb-copy{font-size:11.5px;color:#cfcec6;padding:3px 8px;border-radius:6px;background:rgba(255,255,255,.07)}
+.codeblock .cb-copy:hover{background:rgba(255,255,255,.15)}
+.codeblock pre{margin:0;padding:12px;overflow-x:auto;color:#e8e6df;font-family:var(--mono);font-size:12.8px;line-height:1.55}
+.codeblock pre code{font-family:inherit}
+.cursor-blink::after{content:"";display:inline-block;width:7px;height:15px;background:var(--accent);vertical-align:-2px;margin-left:2px;animation:blink 1s steps(1) infinite;border-radius:1px}
+@keyframes blink{50%{opacity:0}}
+
+/* message actions */
+.msg-actions{display:flex;gap:2px;opacity:0;transition:opacity var(--dur);padding-left:2px}
+.msg:hover .msg-actions,.msg-actions.pinned{opacity:1}
+.msg-actions button{
+  height:28px;min-width:28px;padding:0 7px;border-radius:7px;display:inline-flex;align-items:center;gap:5px;
+  color:var(--muted);font-size:12px;transition:background var(--dur),color var(--dur);
+}
+.msg-actions button:hover{background:var(--bg-soft);color:var(--text)}
+.msg-actions svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* error card */
+.err-card{
+  border:1px solid color-mix(in srgb,var(--danger) 45%,transparent);
+  background:color-mix(in srgb,var(--danger) 10%,transparent);
+  border-radius:var(--radius);padding:12px 14px;font-size:13.5px;color:var(--text)
+}
+.err-card .ec-head{display:flex;align-items:center;gap:8px;font-weight:650;color:var(--danger);margin-bottom:6px;font-size:13px}
+.err-card .ec-head svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2}
+.err-card pre{
+  margin:8px 0 10px;padding:9px 10px;border-radius:8px;background:var(--code-bg);color:#e8e6df;
+  font-family:var(--mono);font-size:12px;white-space:pre-wrap;word-break:break-word;max-height:220px;overflow:auto
+}
+.err-card .ec-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+/* buttons */
+.btn{
+  height:36px;padding:0 14px;border-radius:9px;font-size:13.5px;font-weight:550;
+  border:1px solid var(--border);background:var(--panel);color:var(--text);
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  transition:background var(--dur),border-color var(--dur),transform var(--dur);
+}
+.btn:hover{background:var(--panel-2);border-color:var(--border-strong)}
+.btn:active{transform:scale(.985)}
+.btn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+.btn.danger{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 40%,transparent)}
+.btn.danger:hover{background:color-mix(in srgb,var(--danger) 12%,transparent)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.ghost:hover{background:var(--bg-soft)}
+.btn.sm{height:30px;padding:0 10px;font-size:12.5px;border-radius:8px}
+.btn[disabled]{opacity:.5;pointer-events:none}
+
+/* empty state */
+#empty{
+  max-width:760px;margin:0 auto;padding:12vh 20px 0;text-align:center;
+}
+#empty .badge{width:46px;height:46px;border-radius:14px;background:var(--accent);color:#fff;display:grid;place-items:center;margin:0 auto 16px;font-weight:700;font-size:19px}
+#empty h1{font-size:26px;line-height:1.25;margin:0 0 8px;font-weight:600;letter-spacing:-.2px}
+#empty p{color:var(--muted);margin:0 auto 22px;max-width:420px;font-size:14px}
+.suggest{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:560px;margin:0 auto}
+.suggest button{
+  text-align:left;padding:12px 14px;border-radius:var(--radius);border:1px solid var(--border);
+  background:var(--panel);font-size:13px;color:var(--text-2);transition:border-color var(--dur),background var(--dur);
+}
+.suggest button:hover{border-color:var(--border-strong);background:var(--panel-2)}
+.suggest b{display:block;color:var(--text);font-size:13px;margin-bottom:2px;font-weight:600}
+
+/* ============ composer ============ */
+#composer-wrap{padding:0 14px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--bg) 60%,transparent)}
+#composer{
+  max-width:760px;margin:0 auto;border:1px solid var(--border);background:var(--panel);
+  border-radius:var(--radius-lg);padding:8px 8px 8px 12px;transition:border-color var(--dur),box-shadow var(--dur);
+}
+#composer.focus{border-color:var(--border-strong);box-shadow:0 4px 18px rgba(0,0,0,.08)}
+#composer.dropping{border-color:var(--accent);background:var(--accent-soft)}
+#attach-bar{display:flex;flex-wrap:wrap;gap:8px;padding:4px 2px 8px}
+.attach-item{position:relative;display:flex;align-items:center;gap:7px;padding:5px 8px 5px 6px;border-radius:9px;background:var(--bg-soft);border:1px solid var(--border);font-size:12px;max-width:220px}
+.attach-item img{width:26px;height:26px;border-radius:6px;object-fit:cover;flex:0 0 auto}
+.attach-item .ai-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.attach-item .ai-x{width:18px;height:18px;border-radius:5px;display:grid;place-items:center;color:var(--muted);flex:0 0 auto}
+.attach-item .ai-x:hover{background:var(--border);color:var(--text)}
+.attach-item .ai-x svg{width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round}
+#input-row{display:flex;align-items:flex-end;gap:6px}
+#input{
+  flex:1;min-width:0;resize:none;border:0;background:transparent;color:var(--text);
+  padding:9px 2px;max-height:220px;line-height:1.5;font-size:15px;
+}
+#input::placeholder{color:var(--muted)}
+#input:focus{outline:0}
+#sendBtn{
+  width:34px;height:34px;border-radius:10px;background:var(--accent);color:#fff;
+  display:grid;place-items:center;flex:0 0 auto;transition:background var(--dur),transform var(--dur),opacity var(--dur);
+}
+#sendBtn:hover{background:var(--accent-hover)}
+#sendBtn:active{transform:scale(.94)}
+#sendBtn[disabled]{opacity:.35;pointer-events:none}
+#sendBtn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#sendBtn.stop{background:var(--text);color:var(--bg)}
+#composer-foot{display:flex;align-items:center;gap:10px;padding:2px 4px 0;font-size:11.5px;color:var(--muted)}
+#composer-foot .hint{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#composer-foot kbd{font-family:var(--mono);font-size:10.5px;border:1px solid var(--border);border-radius:4px;padding:0 4px}
+
+/* ============ modal / sheet ============ */
+.overlay{
+  position:fixed;inset:0;background:var(--overlay);z-index:60;display:flex;align-items:center;justify-content:center;
+  padding:20px;animation:fade 140ms var(--ease);backdrop-filter:blur(2px);
+}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.modal{
+  background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-lg);
+  width:100%;max-width:560px;max-height:min(86dvh,760px);display:flex;flex-direction:column;
+  box-shadow:var(--shadow);animation:pop 160ms var(--ease);overflow:hidden;
+}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+.modal.wide{max-width:680px}
+.modal-head{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--border)}
+.modal-head h2{margin:0;font-size:15.5px;font-weight:650;flex:1;min-width:0}
+.modal-body{padding:16px;overflow-y:auto;min-height:0}
+.modal-foot{padding:12px 16px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.field{margin-bottom:14px}
+.field:last-child{margin-bottom:0}
+.field label{display:block;font-size:12.5px;font-weight:600;color:var(--text-2);margin-bottom:6px}
+.field .hint{font-size:11.5px;color:var(--muted);margin-top:5px;line-height:1.45}
+.inp,select.inp,textarea.inp{
+  width:100%;height:38px;padding:0 11px;border-radius:9px;border:1px solid var(--border);
+  background:var(--panel);color:var(--text);font-size:13.5px;transition:border-color var(--dur),background var(--dur);
+}
+textarea.inp{height:auto;min-height:80px;padding:9px 11px;resize:vertical;line-height:1.55}
+.inp:focus{outline:0;border-color:var(--accent);background:var(--bg)}
+.inp::placeholder{color:var(--muted)}
+.row{display:flex;gap:10px}
+.row>*{flex:1;min-width:0}
+.row.tight{gap:6px}
+.switch-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)}
+.switch-row:last-child{border-bottom:0}
+.switch-row .sr-label{flex:1;min-width:0}
+.switch-row .sr-label b{display:block;font-size:13.5px;font-weight:550}
+.switch-row .sr-label small{color:var(--muted);font-size:11.5px}
+.switch{width:42px;height:24px;border-radius:999px;background:var(--border-strong);position:relative;flex:0 0 auto;transition:background var(--dur)}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform var(--dur) var(--ease)}
+.switch.on{background:var(--accent)}
+.switch.on::after{transform:translateX(18px)}
+.range-row{display:flex;align-items:center;gap:12px}
+.range-row input[type=range]{flex:1;accent-color:var(--accent);height:22px}
+.range-row .val{font-family:var(--mono);font-size:12px;color:var(--text-2);min-width:52px;text-align:right}
+
+/* list rows (providers, models) */
+.list{display:flex;flex-direction:column;gap:8px}
+.list-row{
+  display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:var(--radius);
+  border:1px solid var(--border);background:var(--panel);transition:border-color var(--dur),background var(--dur);
+}
+.list-row:hover{border-color:var(--border-strong)}
+.list-row.active{border-color:var(--accent);background:var(--accent-soft)}
+.lr-main{flex:1;min-width:0}
+.lr-main b{display:block;font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lr-main small{display:block;color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lr-actions{display:flex;gap:2px;flex:0 0 auto}
+.lr-actions .icon-btn{width:32px;height:32px;border-radius:8px}
+.lr-actions .icon-btn:hover{background:var(--bg-soft)}
+.dot-status{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:0 0 auto}
+.dot-status.ok{background:var(--ok)}
+.dot-status.bad{background:var(--danger)}
+.badge-pill{font-size:10.5px;padding:2px 7px;border-radius:999px;background:var(--bg-soft);border:1px solid var(--border);color:var(--muted);flex:0 0 auto}
+
+/* model picker */
+.picker-tools{display:flex;gap:8px;margin-bottom:12px}
+.picker-tools .inp{flex:1}
+.model-list{display:flex;flex-direction:column;gap:4px;max-height:46dvh;overflow-y:auto}
+.model-row{
+  display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:9px;font-size:13px;
+  font-family:var(--mono);color:var(--text-2);text-align:left;width:100%;transition:background var(--dur),color var(--dur);
+}
+.model-row:hover{background:var(--bg-soft);color:var(--text)}
+.model-row.sel{background:var(--accent-soft);color:var(--text);font-weight:500}
+.model-row .mr-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pager{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;font-size:12px;color:var(--muted)}
+
+/* toast */
+#toasts{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:90;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:calc(100% - 32px);max-width:420px}
+.toast{
+  background:var(--text);color:var(--bg);padding:9px 15px;border-radius:999px;font-size:13px;
+  box-shadow:var(--shadow);animation:tin 180ms var(--ease);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.toast.err{background:var(--danger);color:#fff}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* spinner */
+.spin{width:15px;height:15px;border:2px solid var(--border-strong);border-top-color:var(--accent);border-radius:50%;animation:sp .7s linear infinite;flex:0 0 auto}
+@keyframes sp{to{transform:rotate(360deg)}}
+.typing{display:inline-flex;gap:4px;align-items:center;padding:6px 0}
+.typing i{width:6px;height:6px;border-radius:50%;background:var(--muted);animation:tp 1.1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}
+.typing i:nth-child(3){animation-delay:.3s}
+@keyframes tp{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
+
+/* lightbox */
+#lightbox{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:100;display:grid;place-items:center;padding:20px;animation:fade 140ms}
+#lightbox img{max-width:100%;max-height:100%;border-radius:8px}
+
+/* ============ responsive ============ */
+@media (max-width:900px){
+  :root{--sidebar-w:270px}
+}
+@media (max-width:760px){
+  #app{grid-template-columns:minmax(0,1fr)}
+  #sidebar{
+    position:fixed;inset:0 auto 0 0;width:min(84vw,320px);z-index:50;
+    transform:translateX(-100%);box-shadow:var(--shadow);
+  }
+  #app.drawer #sidebar{transform:none}
+  #app.drawer::after{
+    content:"";position:fixed;inset:0;background:var(--overlay);z-index:40;animation:fade 140ms;
+  }
+  #messages{padding:16px 14px 6px;gap:16px}
+  .msg.user .body{max-width:92%}
+  .model-chip .mc-name{max-width:32vw}
+  .overlay{padding:0;align-items:flex-end}
+  .modal{max-width:none;border-radius:18px 18px 0 0;max-height:92dvh;animation:sheet 200ms var(--ease)}
+  @keyframes sheet{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+  .suggest{grid-template-columns:1fr}
+  #empty{padding-top:8vh}
+  body{font-size:15px}
+  .chat-item .ci-more{opacity:1}
+  .msg-actions{opacity:1}
+}
+@media (hover:none){
+  .msg-actions{opacity:1}
+  .chat-item .ci-more{opacity:1}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.01ms !important;transition-duration:.01ms !important;scroll-behavior:auto !important}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- ============ sidebar ============ -->
+  <aside id="sidebar" aria-label="Chats">
+    <div class="sb-head">
+      <div class="brand"><span class="dot">C</span>Claude Chat</div>
+      <span style="flex:1"></span>
+      <button class="icon-btn" id="sidebarCloseBtn" title="Close sidebar" aria-label="Close sidebar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"></use></svg>
+      </button>
+    </div>
+
+    <button id="newChatBtn">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"></use></svg>New chat
+    </button>
+
+    <div class="sb-scroll">
+      <div class="sb-label">Recents</div>
+      <div id="chatList"></div>
+    </div>
+
+    <div class="sb-foot">
+      <button class="sb-row" id="providersBtn">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-key"></use></svg>
+        <span class="grow">Providers &amp; keys<span class="sub" id="sbProvSub">None configured</span></span>
+      </button>
+      <button class="sb-row" id="themeBtn">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-moon"></use></svg>
+        <span class="grow">Appearance<span class="sub" id="themeSub">Dark</span></span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ============ main ============ -->
+  <main id="main">
+    <header id="topbar">
+      <button class="icon-btn" id="menuBtn" aria-label="Open sidebar" title="Sidebar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-menu"></use></svg>
+      </button>
+      <div class="title" id="chatTitle">New chat</div>
+      <button class="model-chip" id="modelChip" title="Choose provider and model">
+        <span class="mc-name" id="modelName">No model selected</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+      </button>
+      <button class="icon-btn" id="chatMenuBtn" aria-label="Chat actions" title="Chat actions">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-more"></use></svg>
+      </button>
+    </header>
+
+    <div id="scroll">
+      <div id="empty">
+        <div class="badge">C</div>
+        <h1>How can I help you today?</h1>
+        <p>Bring your own API key, pick any model from nine providers, and chat with streaming, images, PDFs and code files.</p>
+        <div class="suggest">
+          <button data-prompt="Explain how HTTP streaming works, with a short example in JavaScript.">
+            <b>Explain a concept</b>HTTP streaming with a JavaScript example
+          </button>
+          <button data-prompt="Review this function for bugs and suggest a safer version:\n\nfunction parse(json) { return eval('(' + json + ')'); }">
+            <b>Review code</b>Spot the bugs and propose a safer version
+          </button>
+          <button data-prompt="Write a concise README section for a small CLI tool that converts CSV files to JSON.">
+            <b>Draft docs</b>README section for a CSV to JSON tool
+          </button>
+          <button data-prompt="Give me a 7-day plan to learn the basics of TypeScript, one hour per day.">
+            <b>Plan something</b>A 7-day TypeScript learning plan
+          </button>
+        </div>
+      </div>
+      <div id="messages"></div>
+    </div>
+
+    <div id="composer-wrap">
+      <div id="composer">
+        <div id="attach-bar" class="hidden"></div>
+        <div id="input-row">
+          <button class="icon-btn" id="attachBtn" title="Attach image, PDF or text file" aria-label="Attach file">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-paperclip"></use></svg>
+          </button>
+          <textarea id="input" rows="1" placeholder="Message…" autocomplete="off" spellcheck="true"></textarea>
+          <button id="sendBtn" disabled aria-label="Send message" title="Send">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-send"></use></svg>
+          </button>
+        </div>
+      </div>
+      <div id="composer-foot">
+        <span class="hint" id="footHint">Enter to send, Shift+Enter for a new line</span>
+        <span id="footRight"></span>
+      </div>
+      <input type="file" id="fileInput" class="hidden" multiple
+        accept="image/*,.pdf,.txt,.md,.markdown,.csv,.json,.xml,.yaml,.yml,.html,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.rb,.go,.rs,.java,.c,.h,.cpp,.cs,.php,.sh,.sql,.log,.ini,.toml">
+    </div>
+  </main>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+
+<div id="lightbox" class="hidden">
+  <img id="lightboxImg" alt="Attachment preview">
+</div>
+
+<!-- ============ icon sprite ============ -->
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"></path></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"></path></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24">
+    <circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none"></circle>
+    <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"></circle>
+    <circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none"></circle>
+  </symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"></path></symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"></path></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"></path></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24">
+    <circle cx="9" cy="15" r="4.5"></circle><path d="M12.5 11.5L20 4"></path><path d="M16.5 7.5L19 10"></path>
+  </symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24">
+    <path d="M4 7h9M18 7h2M4 17h4M12 17h8"></path>
+    <circle cx="15.5" cy="7" r="2.2"></circle><circle cx="10" cy="17" r="2.2"></circle>
+  </symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24">
+    <rect x="9" y="9" width="12" height="12" rx="2"></rect>
+    <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"></path>
+  </symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"></path><path d="M20 4v7h-7"></path></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16"></path><path d="M9 7V4h6v3"></path><path d="M6 7l1 13h10l1-13"></path></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l4.5-1L20 7.5 16.5 4 5 15.5z"></path><path d="M15.5 4.5l4 4"></path></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5"></path><path d="M6 11l6-6 6 6"></path></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"></rect></symbol>
+  <symbol id="i-paperclip" viewBox="0 0 24 24"><path d="M21.4 11.05l-9.19 9.19a5 5 0 0 1-7.07-7.07l9.19-9.19a3.5 3.5 0 0 1 4.95 4.95l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11"></path><path d="M7 11l5 5 5-5"></path><path d="M5 20h14"></path></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"></path></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5"></path></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"></rect><circle cx="8.5" cy="10" r="1.5"></circle><path d="M21 16l-5-5-9 9"></path></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"></path></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"></path></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z"></path></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"></path><path d="M12 9v5"></path><path d="M12 17h.01"></path></symbol>
+</svg>
+
+<!-- ============ modal templates ============ -->
+
+<template id="tpl-settings">
+  <div class="overlay" data-overlay>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="modal-head">
+        <button class="icon-btn" data-act="close" aria-label="Back"><svg viewBox="0 0 24 24"><use href="#i-chevron-left"></use></svg></button>
+        <h2 id="settingsTitle">Chat settings</h2>
+        <button class="icon-btn" data-act="close" aria-label="Close"><svg viewBox="0 0 24 24"><use href="#i-x"></use></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="setSystem">System prompt</label>
+          <textarea class="inp" id="setSystem" rows="4" placeholder="You are a helpful assistant."></textarea>
+          <div class="hint">Sent as the first instruction on every request in this chat.</div>
+        </div>
+        <div class="field">
+          <label for="setTemp">Temperature</label>
+          <div class="range-row">
+            <input type="range" id="setTemp" min="0" max="2" step="0.05" value="0.7">
+            <span class="val" id="setTempVal">0.70</span>
+          </div>
+        </div>
+        <div class="field row">
+          <div>
+            <label for="setMax">Max tokens</label>
+            <input class="inp" id="setMax" type="number" min="1" max="200000" step="1" placeholder="Auto">
+          </div>
+          <div>
+            <label for="setCtx">Context length (messages)</label>
+            <input class="inp" id="setCtx" type="number" min="1" max="200" step="1" value="20">
+            <div class="hint">Only the newest messages are sent to the model.</div>
+          </div>
+        </div>
+        <div class="switch-row">
+          <div class="sr-label">
+            <b>Streaming</b>
+            <small>Show the reply while it is generated. Turn it off on a slow or unstable connection.</small>
+          </div>
+          <button class="switch on" id="setStream" role="switch" aria-checked="true" aria-label="Streaming"></button>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn ghost" data-act="reset">Reset to default</button>
+        <button class="btn primary" data-act="save">Save</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="tpl-providers">
+  <div class="overlay" data-overlay>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="provTitle">
+      <div class="modal-head">
+        <button class="icon-btn" data-act="close" aria-label="Back"><svg viewBox="0 0 24 24"><use href="#i-chevron-left"></use></svg></button>
+        <h2 id="provTitle">Providers &amp; keys</h2>
+        <button class="icon-btn" data-act="add" aria-label="Add provider" title="Add provider"><svg viewBox="0 0 24 24"><use href="#i-plus"></use></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="field" style="margin-bottom:12px">
+          <input class="inp" id="provSearch" placeholder="Search providers" spellcheck="false" autocomplete="off">
+        </div>
+        <div class="list" id="provList"></div>
+        <div class="hint" style="margin-top:12px">
+          Keys are stored only in this browser profile. They are sent only to the base URL you configure and are never shown in full again.
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" data-act="close">Back to chat</button>
+        <button class="btn primary" data-act="add"><svg viewBox="0 0 24 24"><use href="#i-plus"></use></svg>Add provider</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="tpl-provider-edit">
+  <div class="overlay" data-overlay>
+    <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="peTitle">
+      <div class="modal-head">
+        <button class="icon-btn" data-act="back" aria-label="Back to providers"><svg viewBox="0 0 24 24"><use href="#i-chevron-left"></use></svg></button>
+        <h2 id="peTitle">Add provider</h2>
+        <button class="icon-btn" data-act="close" aria-label="Close"><svg viewBox="0 0 24 24"><use href="#i-x"></use></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="field row">
+          <div>
+            <label for="peName">Display name</label>
+            <input class="inp" id="peName" placeholder="My OpenAI" autocomplete="off">
+          </div>
+          <div>
+            <label for="peFormat">API format</label>
+            <select class="inp" id="peFormat">
+              <option value="openai">OpenAI-compatible</option>
+              <option value="anthropic">Anthropic</option>
+              <option value="gemini">Google Gemini</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="peBase">Base URL</label>
+          <input class="inp" id="peBase" placeholder="https://api.example.com/v1" spellcheck="false" autocomplete="off">
+          <div class="hint" id="peBaseHint">HTTPS only. Local and private network addresses are blocked.</div>
+        </div>
+        <div class="field">
+          <label>API keys</label>
+          <div class="list" id="peKeys"></div>
+          <div class="row tight" style="margin-top:8px">
+            <input class="inp" id="peNewKey" placeholder="Paste a Qeypeak Router key" spellcheck="false" autocomplete="off">
+            <button class="btn" id="peAddKey" style="flex:0 0 auto">Add</button>
+          </div>
+          <div class="hint">Keep several keys to switch quickly when one hits a rate limit. Saved keys are masked.</div>
+        </div>
+        <div class="field">
+          <label for="peModel">Default model</label>
+          <div class="row tight">
+            <input class="inp" id="peModel" placeholder="Model id" spellcheck="false" autocomplete="off" style="font-family:var(--mono);font-size:12.5px">
+            <button class="btn" id="peFetch" style="flex:0 0 auto"><svg viewBox="0 0 24 24"><use href="#i-refresh"></use></svg>Fetch models</button>
+          </div>
+          <div class="hint" id="peFetchHint">Loads the model list from the provider using the first saved key.</div>
+        </div>
+        <div id="peTestOut"></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn danger" data-act="delete" id="peDelete">Delete</button>
+        <span style="flex:1"></span>
+        <button class="btn" id="peTest"><svg viewBox="0 0 24 24"><use href="#i-play"></use></svg>Test</button>
+        <button class="btn primary" data-act="save">Save</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="tpl-model-picker">
+  <div class="overlay" data-overlay>
+    <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="mpTitle">
+      <div class="modal-head">
+        <button class="icon-btn" data-act="close" aria-label="Back"><svg viewBox="0 0 24 24"><use href="#i-chevron-left"></use></svg></button>
+        <h2 id="mpTitle">Select model</h2>
+        <button class="icon-btn" data-act="refresh" aria-label="Reload models" title="Reload models"><svg viewBox="0 0 24 24"><use href="#i-refresh"></use></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="picker-tools">
+          <input class="inp" id="mpSearch" placeholder="Search models" spellcheck="false" autocomplete="off">
+          <select class="inp" id="mpProvider" style="flex:0 0 auto;max-width:200px"></select>
+        </div>
+        <div class="model-list" id="mpList"></div>
+        <div class="pager">
+          <button class="btn sm" id="mpPrev"><svg viewBox="0 0 24 24"><use href="#i-chevron-left"></use></svg>Prev</button>
+          <span id="mpInfo">0 of 0</span>
+          <button class="btn sm" id="mpNext">Next<svg viewBox="0 0 24 24"><use href="#i-chevron-right"></use></svg></button>
+        </div>
+        <div class="field" style="margin-top:14px">
+          <label for="mpManual">Enter a model id manually</label>
+          <div class="row tight">
+            <input class="inp" id="mpManual" placeholder="e.g. gpt-4o-mini" spellcheck="false" autocomplete="off" style="font-family:var(--mono);font-size:12.5px">
+            <button class="btn primary" id="mpUseManual" style="flex:0 0 auto">Use</button>
+          </div>
+          <div class="hint" id="mpHint">If a provider returns no list, type the id shown in its documentation.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="tpl-chat-menu">
+  <div class="overlay" data-overlay>
+    <div class="modal" style="max-width:420px" role="dialog" aria-modal="true" aria-labelledby="cmTitle">
+      <div class="modal-head">
+        <h2 id="cmTitle">Chat</h2>
+        <button class="icon-btn" data-act="close" aria-label="Close"><svg viewBox="0 0 24 24"><use href="#i-x"></use></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="list">
+          <button class="list-row" data-act="rename" style="text-align:left">
+            <svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;flex:0 0 auto"><use href="#i-pencil"></use></svg>
+            <span class="lr-main"><b>Rename chat</b><small>Change the title shown in Recents</small></span>
+          </button>
+          <button class="list-row" data-act="export-md" style="text-align:left">
+            <svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;flex:0 0 auto"><use href="#i-download"></use></svg>
+            <span class="lr-main"><b>Export as Markdown</b><small>Download a .md transcript</small></span>
+          </button>
+          <button class="list-row" data-act="export-json" style="text-align:left">
+            <svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;flex:0 0 auto"><use href="#i-file"></use></svg>
+            <span class="lr-main"><b>Export as JSON</b><small>Full data, including settings</small></span>
+          </button>
+          <button class="list-row" data-act="copy" style="text-align:left">
+            <svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;flex:0 0 auto"><use href="#i-copy"></use></svg>
+            <span class="lr-main"><b>Copy transcript</b><small>Plain text to the clipboard</small></span>
+          </button>
+          <button class="list-row" data-act="settings" style="text-align:left">
+            <svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;flex:0 0 auto"><use href="#i-settings"></use></svg>
+            <span class="lr-main"><b>Chat settings</b><small>System prompt, temperature, limits</small></span>
+          </button>
+          <button class="list-row" data-act="delete" style="text-align:left">
+            <svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:var(--danger);fill:none;stroke-width:1.8;flex:0 0 auto"><use href="#i-trash"></use></svg>
+            <span class="lr-main"><b style="color:var(--danger)">Delete chat</b><small>Removes this chat from this browser</small></span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="tpl-confirm">
+  <div class="overlay" data-overlay>
+    <div class="modal" style="max-width:420px" role="dialog" aria-modal="true" aria-labelledby="cfTitle">
+      <div class="modal-head">
+        <h2 id="cfTitle">Confirm</h2>
+        <button class="icon-btn" data-act="cancel" aria-label="Cancel"><svg viewBox="0 0 24 24"><use href="#i-x"></use></svg></button>
+      </div>
+      <div class="modal-body">
+        <p id="cfText" style="margin:0;color:var(--text-2);font-size:14px"></p>
+        <div class="field hidden" id="cfField" style="margin-top:14px">
+          <label for="cfInput" id="cfLabel">Value</label>
+          <input class="inp" id="cfInput" autocomplete="off">
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn ghost" data-act="cancel">Cancel</button>
+        <button class="btn primary" data-act="ok" id="cfOk">Confirm</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+"use strict";
+(() => {
+/* ============================================================
+   PART 3: state, storage, presets, API adapters (SSE + errors)
+   ============================================================ */
+
+/* ---------- utils ---------- */
+const $  = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const nowISO = () => new Date().toISOString();
+const clampN = (n, a, b) => Math.min(b, Math.max(a, Number(n) || 0));
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g,
+  (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtTokens = (n) => (n == null ? "" : n >= 10000 ? Math.round(n / 1000) + "k" : String(n));
+
+function toast(msg, kind = "ok", ms = 2600) {
+  const box = $("#toasts");
+  const el = document.createElement("div");
+  el.className = "toast" + (kind === "err" ? " err" : "");
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(() => {
+    el.style.transition = "opacity .3s"; el.style.opacity = "0";
+    setTimeout(() => el.remove(), 320);
+  }, ms);
+}
+
+async function copyText(s) {
+  try { await navigator.clipboard.writeText(s); toast("Copied to clipboard"); }
+  catch {
+    const ta = document.createElement("textarea");
+    ta.value = s; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); toast("Copied to clipboard"); }
+    catch { toast("Copy failed", "err"); }
+    ta.remove();
+  }
+}
+
+/* ---------- storage (plain localStorage, no encryption per decision) ---------- */
+const LS = {
+  chats: "cc.chats.v1",
+  providers: "cc.providers.v1",
+  settings: "cc.settings.v1",
+  ui: "cc.ui.v1"
+};
+
+function lsGet(key, fallback) {
+  try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; }
+  catch { return fallback; }
+}
+function lsSet(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); return true; }
+  catch (e) { toast("Could not save locally: " + e.message, "err"); return false; }
+}
+
+const defaultChatSettings = () => ({
+  system: "",
+  temperature: 0.7,
+  maxTokens: null,     // null = provider default
+  contextWindow: 20,   // newest N messages sent to the model
+  stream: true
+});
+
+const state = {
+  chats: [],
+  activeId: null,
+  providers: [],
+  settings: defaultChatSettings(),
+  lastProviderId: null,
+  lastModel: "",
+  ui: { theme: "dark", sidebarCollapsed: false }
+};
+
+const persist = {
+  chats: () => lsSet(LS.chats, state.chats),
+  providers: () => lsSet(LS.providers, state.providers),
+  settings: () => lsSet(LS.settings, {
+    defaults: state.settings, lastProviderId: state.lastProviderId, lastModel: state.lastModel
+  }),
+  ui: () => lsSet(LS.ui, state.ui)
+};
+
+/* ---------- sanitizers (defensive loading) ---------- */
+function sanitizeAttachment(a) {
+  if (!a || typeof a !== "object") return null;
+  const kind = (a.kind === "image" || a.kind === "pdf" || a.kind === "text") ? a.kind : null;
+  if (!kind) return null;
+  return {
+    kind,
+    name: String(a.name || "file").slice(0, 120),
+    mime: String(a.mime || (kind === "image" ? "image/png"
+      : kind === "pdf" ? "application/pdf" : "text/plain")).slice(0, 80),
+    dataUrl: kind === "image" ? String(a.dataUrl || "") : "",
+    b64: kind === "pdf" ? String(a.b64 || "") : "",
+    text: kind === "text" ? String(a.text || "").slice(0, 200000) : ""
+  };
+}
+
+function sanitizeChats(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, 200).filter((c) => c && typeof c === "object" && c.id && Array.isArray(c.messages)).map((c) => ({
+    id: String(c.id),
+    title: String(c.title || "New chat").slice(0, 80),
+    createdAt: c.createdAt || nowISO(),
+    updatedAt: c.updatedAt || nowISO(),
+    settings: { ...defaultChatSettings(), ...(c.settings && typeof c.settings === "object" ? c.settings : {}) },
+    messages: c.messages.slice(0, 500).map((m) => {
+      if (!m || (m.role !== "user" && m.role !== "assistant")) return null;
+      return {
+        id: String(m.id || uid()), role: m.role,
+        text: String(m.text ?? ""),
+        attachments: (Array.isArray(m.attachments) ? m.attachments.map(sanitizeAttachment).filter(Boolean) : []).slice(0, 5),
+        ts: m.ts || nowISO(),
+        error: m.error ? String(m.error).slice(0, 500) : null,
+        model: m.model ? String(m.model) : null,
+        usage: m.usage && typeof m.usage === "object" ? m.usage : null
+      };
+    }).filter(Boolean)
+  }));
+}
+
+function sanitizeProviders(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((p) => p && typeof p === "object" && p.id).map((p) => ({
+    id: String(p.id),
+    name: String(p.name || "Provider").slice(0, 60),
+    format: ["openai", "anthropic", "gemini"].includes(p.format) ? p.format : "openai",
+    baseUrl: String(p.baseUrl || "").replace(/\/+$/, ""),
+    keys: (Array.isArray(p.keys) ? p.keys : []).filter((k) => typeof k === "string" && k.trim()).map((k) => k.trim()).slice(0, 10),
+    model: String(p.model || "")
+  }));
+}
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme === "light" ? "light" : "dark";
+  state.ui.theme = document.documentElement.dataset.theme;
+}
+
+function loadAll() {
+  state.chats = sanitizeChats(lsGet(LS.chats, []));
+  state.providers = sanitizeProviders(lsGet(LS.providers, []));
+  const s = lsGet(LS.settings, {}) || {};
+  state.settings = { ...defaultChatSettings(), ...(s.defaults || {}) };
+  state.lastProviderId = s.lastProviderId || null;
+  state.lastModel = s.lastModel || "";
+  state.ui = { theme: "dark", sidebarCollapsed: false, ...(lsGet(LS.ui, {}) || {}) };
+  applyTheme(state.ui.theme);
+}
+
+/* ---------- provider presets (nine, all editable) ---------- */
+const PRESETS = [
+  { name: "Anthropic",      format: "anthropic", baseUrl: "https://api.anthropic.com",                 keyHint: "sk-ant-...",  defaultModel: "claude-sonnet-4-5" },
+  { name: "OpenAI",         format: "openai",    baseUrl: "https://api.openai.com/v1",                 keyHint: "sk-...",      defaultModel: "gpt-4o-mini" },
+  { name: "Google Gemini",  format: "gemini",    baseUrl: "https://generativelanguage.googleapis.com", keyHint: "AIza...",     defaultModel: "gemini-2.0-flash" },
+  { name: "OpenRouter",     format: "openai",    baseUrl: "https://openrouter.ai/api/v1",              keyHint: "sk-or-...",   defaultModel: "openai/gpt-4o-mini" },
+  { name: "Groq",           format: "openai",    baseUrl: "https://api.groq.com/openai/v1",            keyHint: "gsk_...",     defaultModel: "llama-3.3-70b-versatile" },
+  { name: "Mistral",        format: "openai",    baseUrl: "https://api.mistral.ai/v1",                 keyHint: "any",         defaultModel: "mistral-large-latest" },
+  { name: "DeepSeek",       format: "openai",    baseUrl: "https://api.deepseek.com/v1",               keyHint: "sk-...",      defaultModel: "deepseek-chat" },
+  { name: "xAI",            format: "openai",    baseUrl: "https://api.x.ai/v1",                       keyHint: "xai-...",     defaultModel: "grok-3-mini" },
+  { name: "Together",       format: "openai",    baseUrl: "https://api.together.xyz/v1",               keyHint: "any",         defaultModel: "meta-llama/Llama-3.3-70B-Instruct-Turbo" }
+];
+
+const newProviderFromPreset = (p) => ({
+  id: uid(), name: p.name, format: p.format, baseUrl: p.baseUrl, keys: [], model: p.defaultModel || ""
+});
+
+function activeProvider() {
+  return state.providers.find((p) => p.id === state.lastProviderId) || null;
+}
+
+/* ---------- key handling: stored as-is (opted out), masked in UI ---------- */
+const maskKey = (k) => (k.length <= 10 ? k.slice(0, 3) + "..." : k.slice(0, 6) + "..." + k.slice(-4));
+function addKeyToProvider(provider, raw) {
+  const k = String(raw || "").trim();
+  if (!k) throw new Error("Key is empty.");
+  if (provider.keys.includes(k)) throw new Error("This key is already saved.");
+  if (provider.keys.length >= 10) throw new Error("Maximum 10 keys per provider.");
+  provider.keys.push(k);
+}
+
+/* round-robin across keys; rotates after a successful call */
+const keyCursor = new Map();
+function pickKey(provider) {
+  const n = provider.keys.length;
+  if (!n) throw new Error("No API key saved for this provider. Add one under Providers & keys.");
+  const i = (keyCursor.get(provider.id) || 0) % n;
+  return { key: provider.keys[i], index: i };
+}
+const bumpKey = (provider, usedIndex) =>
+  keyCursor.set(provider.id, (usedIndex + 1) % provider.keys.length);
+
+/* ---------- base URL validation: HTTPS only, no local/private targets ---------- */
+function normalizeBaseUrl(raw) {
+  const url = String(raw || "").trim().replace(/\/+$/, "");
+  if (!url) throw new Error("Base URL is required.");
+  if (!/^https:\/\//i.test(url)) throw new Error("Only https:// base URLs are allowed.");
+  let u;
+  try { u = new URL(url); } catch { throw new Error("Base URL is not a valid URL."); }
+  if (u.protocol !== "https:") throw new Error("Only https:// base URLs are allowed.");
+  const h = u.hostname.toLowerCase();
+  const privateHost =
+    h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") ||
+    h === "::1" || h === "[::1]" ||
+    /^(127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(h) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(h);
+  if (privateHost) throw new Error("Local and private network addresses are blocked.");
+  return url;
+}
+
+/* ---------- SSE reader: spec-shaped, multi-line data, CRLF safe ---------- */
+async function readSSE(res, onEvent) {
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "", dataLines = [], evName = "";
+  const flush = () => {
+    if (dataLines.length) onEvent(evName, dataLines.join("\n"));
+    dataLines = []; evName = "";
+  };
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let nl;
+      while ((nl = buf.indexOf("\n")) >= 0) {
+        let line = buf.slice(0, nl); buf = buf.slice(nl + 1);
+        if (line.endsWith("\r")) line = line.slice(0, -1);
+        if (line === "") { flush(); continue; }
+        if (line.startsWith(":")) continue;
+        if (line.startsWith("event:")) evName = line.slice(6).trim();
+        else if (line.startsWith("data:")) dataLines.push(line.slice(5).replace(/^ /, ""));
+      }
+    }
+    buf += dec.decode();
+    if (buf.trim()) { if (buf.startsWith("data:")) dataLines.push(buf.slice(5).trim()); flush(); }
+  } finally { try { reader.cancel(); } catch {} }
+}
+
+/* ---------- error parsing per format ---------- */
+async function parseError(res, format) {
+  let body = "";
+  try { body = await res.text(); } catch {}
+  let msg = "HTTP " + res.status;
+  const detail = String(body || "").slice(0, 2000);
+  try {
+    const j = JSON.parse(body);
+    if (format === "anthropic" && j && j.error && j.error.message) {
+      msg = j.error.message + (j.error.type ? " (" + j.error.type + ")" : "");
+    } else if (j && j.error) {
+      msg = typeof j.error === "string" ? j.error : (j.error.message || msg);
+    } else if (j && j.message) {
+      msg = j.message;
+    }
+  } catch { /* keep HTTP status as message */ }
+  const err = new Error(msg);
+  err.status = res.status;
+  err.detail = detail;
+  err.rateLimit = res.status === 429;
+  return err;
+}
+
+/* fetch wrapper: uniform abort + network diagnostics */
+async function doFetch(url, init) {
+  try { return await fetch(url, init); }
+  catch (e) {
+    if (e && e.name === "AbortError") { const err = new Error("Stopped"); err.aborted = true; throw err; }
+    const err = new Error("Network request failed: wrong base URL, offline, CORS, or an extension blocking the call.");
+    err.status = 0;
+    throw err;
+  }
+}
+
+/* ---------- message shaping ---------- */
+/* normalized turn: {role:"user"|"assistant", text, attachments:[...]} */
+function normalizeTurns(messages) {
+  const out = [];
+  for (const m of messages) {
+    const last = out[out.length - 1];
+    if (last && last.role === m.role) {
+      last.text += "\n\n" + (m.text || "");
+      last.attachments = last.attachments.concat(m.attachments || []);
+    } else {
+      out.push({ role: m.role, text: m.text || "", attachments: (m.attachments || []).slice() });
+    }
+  }
+  while (out.length && out[0].role === "assistant") out.shift();
+  return out;
+}
+
+function b64FromDataUrl(dataUrl) {
+  const i = String(dataUrl).indexOf(",");
+  return i >= 0 ? dataUrl.slice(i + 1) : "";
+}
+
+/* OpenAI-format payload; PDFs unsupported there, clear error instead */
+function toOpenAIMessages(turns, system) {
+  const out = [];
+  if (system) out.push({ role: "system", content: system });
+  for (const t of turns) {
+    if (t.role === "user") {
+      const parts = [];
+      for (const a of t.attachments) {
+        if (a.kind === "image") parts.push({ type: "image_url", image_url: { url: a.dataUrl } });
+        else if (a.kind === "text") parts.push({ type: "text", text: "--- file: " + a.name + " ---\n" + a.text });
+        else if (a.kind === "pdf") throw new Error("PDF attachments need an Anthropic- or Gemini-format provider.");
+      }
+      if (parts.length) { if (t.text) parts.push({ type: "text", text: t.text }); out.push({ role: "user", content: parts }); continue; }
+    }
+    out.push({ role: t.role, content: t.text });
+  }
+  return out;
+}
+
+function toAnthropicMessages(turns) {
+  return turns.map((t) => {
+    const blocks = [];
+    if (t.role === "user") {
+      for (const a of t.attachments) {
+        if (a.kind === "image") blocks.push({ type: "image", source: { type: "base64", media_type: a.mime, data: b64FromDataUrl(a.dataUrl) } });
+        else if (a.kind === "pdf") blocks.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: a.b64 } });
+        else if (a.kind === "text") blocks.push({ type: "text", text: "--- file: " + a.name + " ---\n" + a.text });
+      }
+    }
+    blocks.push({ type: "text", text: t.text || "(empty message)" });
+    return { role: t.role, content: blocks };
+  });
+}
+
+function toGeminiContents(turns) {
+  return turns.map((t) => {
+    const parts = [];
+    for (const a of t.attachments) {
+      if (a.kind === "image") parts.push({ inlineData: { mimeType: a.mime, data: b64FromDataUrl(a.dataUrl) } });
+      else if (a.kind === "pdf") parts.push({ inlineData: { mimeType: "application/pdf", data: a.b64 } });
+      else if (a.kind === "text") parts.push({ text: "--- file: " + a.name + " ---\n" + a.text });
+    }
+    if (t.text) parts.push({ text: t.text });
+    return { role: t.role === "assistant" ? "model" : "user", parts };
+  });
+}
+
+/* ---------- adapter: OpenAI-compatible ---------- */
+async function sendOpenAI(ctx) {
+  const { provider, key, model, turns, system, temperature, maxTokens, stream, signal, onDelta } = ctx;  const body = { model, messages: toOpenAIMessages(turns, system), stream: !!stream };
+  if (temperature != null) body.temperature = temperature;
+  if (maxTokens) body.max_tokens = maxTokens; if (stream) body.stream_options = { include_usage: true };
+
+  let res;
+  try {
+    res = await doFetch(provider.baseUrl + "/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
+      body: JSON.stringify(body), signal
+    });  } catch (e) { if (e.aborted) return { text: "", aborted: true }; throw e; }
+  if (!res.ok) throw await parseError(res, "openai");  const ct = (res.headers.get("content-type") || "").toLowerCase();
+
+  if (stream && ct.includes("text/event-stream")) {
+    let acc = "", usage = null, stop = null;
+    await readSSE(res, (ev, data) => {      if (!data || data === "[DONE]") return; let j = null;
+      try { j = JSON.parse(data); } catch { return; }
+      if (!j) return;
+      const ch = Array.isArray(j.choices) ? j.choices[0] : null;
+      if (ch) {
+        const d = ch.delta || {};
+        if (typeof d.content === "string" && d.content) { acc += d.content; onDelta(d.content); }
+        if (ch.finish_reason) stop = ch.finish_reason;
+      }      if (j.usage) usage = j.usage;
+      if (j.error) throw new Error(j.error.message || "Provider returned an error mid-stream.");
+    });
+    return { text: acc, usage, stop: stop || "stop" };  }
+
+  let j;
+  try { j = await res.json(); } catch { throw new Error("Provider returned a non-JSON response."); }
+  const ch = Array.isArray(j.choices) ? j.choices[0] : null;
+  const text = (ch && ch.message && (ch.message.content || ch.message.reasoning_content)) || "";  const plain = (ch && ch.message && ch.message.content) || ""; if (plain) onDelta(plain);
+  return { text: plain || text, usage: j.usage || null, stop: ch ? ch.finish_reason : null };
+}
+
+/* ---------- adapter: Anthropic messages API ---------- */
+async function sendAnthropic(ctx) {
+  const { provider, key, model, turns, system, temperature, maxTokens, stream, signal, onDelta } = ctx;  const base = provider.baseUrl.replace(/\/+$/, "");
+  const url = /\/v1$/i.test(base) ? base + "/messages" : base + "/v1/messages";
+
+  const body = {    model,
+    max_tokens: maxTokens || 4096,
+    messages: toAnthropicMessages(turns),
+    stream: !!stream
+  };
+  if (system) body.system = system;
+  if (temperature != null) body.temperature = clampN(temperature, 0, 1);
+
+  const headers = {
+    "Content-Type": "application/json", "x-api-key": key,
+    "anthropic-version": "2023-06-01",
+    "anthropic-dangerous-direct-browser-access": "true"  };
+
+  let res;
+  try {    res = await doFetch(url, { method: "POST", headers, body: JSON.stringify(body), signal });
+  } catch (e) { if (e.aborted) return { text: "", aborted: true }; throw e; }
+  if (!res.ok) throw await parseError(res, "anthropic"); const ct = (res.headers.get("content-type") || "").toLowerCase(); if (stream && ct.includes("text/event-stream")) {
+    let acc = "", usage = null, stop = null; await readSSE(res, (ev, data) => {
+      if (!data) return;
+      let j = null;      try { j = JSON.parse(data); } catch { return; }
+      if (!j) return;
+      const type = ev || j.type;
+      if (type === "content_block_delta") {
+        const t = j.delta && j.delta.text;
+        if (t) { acc += t; onDelta(t); }
+      } else if (type === "message_start") {
+        const u = j.message && j.message.usage;
+        if (u) usage = { prompt_tokens: u.input_tokens, completion_tokens: u.output_tokens || 0 };
+      } else if (type === "message_delta") {
+        if (j.delta && j.delta.stop_reason) stop = j.delta.stop_reason;
+        if (j.usage) { usage = usage || {};
+          usage.completion_tokens = j.usage.output_tokens;
+          if (j.usage.input_tokens != null) usage.prompt_tokens = j.usage.input_tokens;
+        } } else if (type === "error") {
+        throw new Error((j.error && j.error.message) || "Provider returned an error mid-stream.");      }
+    });
+    return { text: acc, usage, stop: stop || "end_turn" };
+  }
+
+  let j;
+  try { j = await res.json(); } catch { throw new Error("Provider returned a non-JSON response."); }
+  const text = (Array.isArray(j.content) ? j.content : []) .filter((b) => b && b.type === "text")
+    .map((b) => b.text).join("");
+  if (text) onDelta(text);
+  const u = j.usage;
+  return {    text,
+    usage: u ? { prompt_tokens: u.input_tokens, completion_tokens: u.output_tokens } : null,
+    stop: j.stop_reason || null  };
+}
+
+/* ---------- adapter: Google Gemini ---------- */
+async function sendGemini(ctx) {
+  const { provider, key, model, turns, system, temperature, maxTokens, stream, signal, onDelta } = ctx;
+  const base = provider.baseUrl.replace(/\/+$/, "").replace(/\/v1beta$/i, "");
+  const method = stream ? "streamGenerateContent" : "generateContent";
+  const qs = "?key=" + encodeURIComponent(key) + (stream ? "&alt=sse" : "");
+  const url = base + "/v1beta/models/" + encodeURIComponent(model).replace(/%2F/g, "/") + ":" + method + qs;
+
+  const body = { contents: toGeminiContents(turns) };
+  if (system) body.systemInstruction = { parts: [{ text: system }] }; const gen = {};
+  if (temperature != null) gen.temperature = clampN(temperature, 0, 2);
+  if (maxTokens) gen.maxOutputTokens = maxTokens; if (Object.keys(gen).length) body.generationConfig = gen;
+
+  let res;
+  try { res = await doFetch(url, {      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body), signal
+    });  } catch (e) { if (e.aborted) return { text: "", aborted: true }; throw e; }
+  if (!res.ok) throw await parseError(res, "gemini");
+
+  const extract = (j) => {
+    const cand = Array.isArray(j.candidates) ? j.candidates[0] : null;
+    const parts = (cand && cand.content && cand.content.parts) || [];
+    return parts.map((p) => p && p.text ? p.text : "").join("");  };
+  const usageOf = (j) => {    const u = j.usageMetadata;    return u ? {      prompt_tokens: u.promptTokenCount, completion_tokens: u.candidatesTokenCount
+    } : null;
+  }; const ct = (res.headers.get("content-type") || "").toLowerCase(); if (stream && ct.includes("text/event-stream")) {
+    let acc = "", usage = null, stop = null;
+    await readSSE(res, (ev, data) => { if (!data || data === "[DONE]") return;
+      let j = null;
+      try { j = JSON.parse(data); } catch { return; }      if (!j) return;
+      if (j.error) throw new Error(j.error.message || "Provider returned an error mid-stream.");      const piece = extract(j);
+      if (piece) { acc += piece; onDelta(piece); } const cand = j.candidates && j.candidates[0]; if (cand && cand.finishReason) stop = cand.finishReason;
+      const u = usageOf(j);
+      if (u) usage = u;    });
+    return { text: acc, usage, stop: stop || "STOP" };
+  }
+
+  let j;
+  try { j = await res.json(); } catch { throw new Error("Provider returned a non-JSON response."); }
+  if (j.error) throw new Error(j.error.message || "Provider returned an error.");
+  const cand = Array.isArray(j.candidates) ? j.candidates[0] : null;
+  const text = extract(j); if (text) onDelta(text);
+  return { text, usage: usageOf(j), stop: cand ? cand.finishReason : null };
+}
+
+/* ---------- dispatcher ---------- */function adapterFor(format) {
+  if (format === "anthropic") return sendAnthropic;
+  if (format === "gemini") return sendGemini;
+  return sendOpenAI;
+}
+
+async function runCompletion(ctx) {
+  const fn = adapterFor(ctx.provider.format);
+  return fn(ctx);}
+
+/* ---------- model listing ---------- */
+async function fetchModels(provider, key) {
+  const base = provider.baseUrl.replace(/\/+$/, "");  let url, headers = {};  if (provider.format === "anthropic") { url = /\/v1$/i.test(base) ? base + "/models" : base + "/v1/models";
+    headers = { "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" };
+  } else if (provider.format === "gemini") { url = base.replace(/\/v1beta$/i, "") + "/v1beta/models?key=" + encodeURIComponent(key);  } else {
+    url = base + "/models";    headers = { "Authorization": "Bearer " + key };
+  }
+
+  let res;
+  try {
+    res = await doFetch(url, { method: "GET", headers });
+  } catch (e) { throw new Error(e.message || "Could not reach the provider."); }
+  if (!res.ok) throw await parseError(res, provider.format);
+
+  let j; try { j = await res.json(); } catch { throw new Error("Model list was not JSON."); }
+
+  let ids = [];
+  if (provider.format === "gemini") {
+    ids = (Array.isArray(j.models) ? j.models : []) .map((m) => String(m.name || "").replace(/^models\//, ""))
+      .filter(Boolean);
+  } else {    ids = (Array.isArray(j.data) ? j.data : Array.isArray(j.models) ? j.models : [])
+      .map((m) => String((m && (m.id || m.name)) || ""))      .filter(Boolean);
+  }
+  ids = [...new Set(ids)].sort((a, b) => a.localeCompare(b)); if (!ids.length) throw new Error("The provider returned an empty model list. Enter the model id manually.");
+  return ids;
+}
+
+/* ---------- test connection: one tiny real call ---------- */
+async function testProvider(provider, key, model) {
+  if (!key) throw new Error("Add a key before testing.");
+  if (!model) throw new Error("Set a model id before testing.");
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 30000);
+  try { const out = await runCompletion({      provider, key, model: model, system: "Reply with the single word: ok",      turns: [{ role: "user", text: "ping", attachments: [] }],      temperature: 0, maxTokens: 16, stream: false,      signal: ctrl.signal, onDelta: () => {}
+    });
+    if (out.aborted) throw new Error("Test timed out after 30 seconds.");
+    return { ok: true, sample: String(out.text || "").slice(0, 80), usage: out.usage || null };
+  } finally { clearTimeout(timer); }}
+
+/* ---------- 4A: UI state ---------- */
+let pending = [];          // attachments waiting in the composer
+let busy = null;           // { ctrl, chatId }
+const modelCache = new Map();
+const isMobile = () => matchMedia("(max-width:760px)").matches;
+const icon = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${n}"></use></svg>`;
+const activeChat = () => state.chats.find((c) => c.id === state.activeId) || null;
+const saveSettings = () => persist.settings();
+const closeDrawer = () => $("#app").classList.remove("drawer");
+
+/* ---------- markdown (everything is escaped first) ---------- */
+function inline(s) {
+  const codes = [];
+  s = s.replace(/`([^`\n]+)`/g, (_, c) => "\u0000" + (codes.push(c) - 1) + "\u0000");
+  s = escapeHtml(s)
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>");
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code class="inline">${escapeHtml(codes[i])}</code>`);
+}
+const isBlockStart = (l) => /^(\s*```|#{1,4}\s|>|\s*([-*+]|\d+\.)\s|\s*(-{3,}|\*{3,})\s*$|\|)/.test(l);
+function markdown(src) {
+  const L = String(src).replace(/\r/g, "").split("\n");
+  let h = "", i = 0, m;
+  while (i < L.length) {
+    const l = L[i];
+    if ((m = l.match(/^\s*```(.*)$/))) {
+      const code = []; i++;
+      while (i < L.length && !/^\s*```\s*$/.test(L[i])) code.push(L[i++]);
+      i++;
+      h += `<div class="codeblock"><div class="cb-head"><span class="cb-lang">${escapeHtml(m[1].trim() || "code")}</span><button class="cb-copy">Copy</button></div><pre dir="ltr"><code>${escapeHtml(code.join("\n"))}</code></pre></div>`;
+    } else if ((m = l.match(/^(#{1,4})\s+(.*)/))) { h += `<h${m[1].length} dir="auto">${inline(m[2])}</h${m[1].length}>`; i++; }
+    else if (/^\s*(-{3,}|\*{3,})\s*$/.test(l)) { h += "<hr>"; i++; }
+    else if (l.startsWith(">")) {
+      const q = []; while (i < L.length && L[i].startsWith(">")) q.push(L[i++].replace(/^>\s?/, ""));
+      h += `<blockquote dir="auto">${q.map(inline).join("<br>")}</blockquote>`;
+    } else if (l.startsWith("|") && /^\|[\s:|-]+$/.test(L[i + 1] || "")) {
+      const cells = (r) => r.replace(/^\||\|\s*$/g, "").split("|").map((c) => inline(c.trim()));
+      h += `<table dir="auto"><tr>${cells(l).map((c) => `<th>${c}</th>`).join("")}</tr>`; i += 2;
+      while (i < L.length && L[i].startsWith("|")) h += `<tr>${cells(L[i++]).map((c) => `<td>${c}</td>`).join("")}</tr>`;
+      h += "</table>";
+    } else if ((m = l.match(/^\s*([-*+]|\d+\.)\s+/))) {
+      const tag = /\d/.test(m[1]) ? "ol" : "ul";
+      h += tag === "ol" ? `<ol dir="auto" start="${parseInt(m[1], 10)}">` : `<ul dir="auto">`;
+      while (i < L.length && /^\s*([-*+]|\d+\.)\s+/.test(L[i])) h += `<li>${inline(L[i++].replace(/^\s*([-*+]|\d+\.)\s+/, ""))}</li>`;
+      h += `</${tag}>`;
+    } else if (!l.trim()) i++;
+    else {
+      const p = [l]; i++;
+      while (i < L.length && L[i].trim() && !isBlockStart(L[i])) p.push(L[i++]);
+      h += `<p dir="auto">${p.map(inline).join("<br>")}</p>`;
+    }
+  }
+  return h;
+}
+
+/* ---------- 4B: rendering ---------- */
+function renderChatList() {
+  const box = $("#chatList");
+  box.innerHTML = "";
+  if (!state.chats.length) { box.innerHTML = '<div class="sb-empty">No chats yet</div>'; return; }
+  [...state.chats].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).forEach((c) => {
+    const el = document.createElement("div");
+    el.className = "chat-item" + (c.id === state.activeId ? " active" : "");
+    el.tabIndex = 0;
+    el.innerHTML = `<span class="ci-title" dir="auto">${escapeHtml(c.title)}</span><button class="ci-more" aria-label="Chat actions">${icon("more")}</button>`;
+    el.onclick = (e) => {
+      state.activeId = c.id; renderAll(); closeDrawer();
+      if (e.target.closest(".ci-more")) openChatMenu();
+    };
+    el.onkeydown = (e) => { if (e.key === "Enter") el.click(); };
+    box.appendChild(el);
+  });
+}
+
+function attachmentNode(a) {
+  if (a.kind === "image") {
+    const img = new Image(); img.src = a.dataUrl; img.alt = a.name;
+    img.onclick = () => { $("#lightboxImg").src = a.dataUrl; $("#lightbox").classList.remove("hidden"); };
+    return img;
+  }
+  const d = document.createElement("div");
+  d.className = "file-pill";
+  d.innerHTML = `${icon("file")}<span>${escapeHtml(a.name)}</span>`;
+  return d;
+}
+
+function actionBtn(name, label, fn) {
+  const b = document.createElement("button");
+  b.innerHTML = icon(name); b.title = label; b.setAttribute("aria-label", label); b.onclick = fn;
+  return b;
+}
+
+function messageNode(chat, m, live) {
+  const el = document.createElement("div");
+  el.className = "msg " + m.role; el.dataset.id = m.id;
+  if (m.role === "user") {
+    if (m.attachments.length) {
+      const bar = document.createElement("div"); bar.className = "msg-attach";
+      m.attachments.forEach((a) => bar.appendChild(attachmentNode(a))); el.appendChild(bar);
+    }
+    if (m.text) { const b = document.createElement("div"); b.className = "body"; b.dir = "auto"; b.textContent = m.text; el.appendChild(b); }
+  } else {
+    el.innerHTML = `<div class="who">${escapeHtml(m.model || "assistant")}</div><div class="body"><div class="prose"></div></div>`;
+    const prose = $(".prose", el);
+    prose.innerHTML = m.text ? markdown(m.text) : (live ? '<span class="typing"><i></i><i></i><i></i></span>' : "");
+    if (m.error) {
+      const card = document.createElement("div"); card.className = "err-card";
+      card.innerHTML = `<div class="ec-head">${icon("alert")}Request failed</div><div dir="auto">${escapeHtml(m.error)}</div>
+        <div class="ec-actions" style="margin-top:8px"><button class="btn sm" data-a="retry">Retry</button><button class="btn sm" data-a="prov">Providers &amp; keys</button></div>`;
+      $('[data-a="retry"]', card).onclick = () => regenerate(chat, m);
+      $('[data-a="prov"]', card).onclick = openProviders;
+      $(".body", el).appendChild(card);
+    }
+  }
+  if (!live) {
+    const acts = document.createElement("div"); acts.className = "msg-actions";
+    if (m.text) acts.appendChild(actionBtn("copy", "Copy", () => copyText(m.text)));
+    if (m.role === "user") acts.appendChild(actionBtn("pencil", "Edit and resend", () => editMessage(chat, m)));
+    else acts.appendChild(actionBtn("refresh", "Regenerate", () => regenerate(chat, m)));
+    if (m.usage) {
+      const s = document.createElement("span"); s.style.cssText = "font-size:11px;color:var(--muted);align-self:center";
+      s.textContent = `${fmtTokens(m.usage.prompt_tokens)} in · ${fmtTokens(m.usage.completion_tokens)} out`;
+      acts.appendChild(s);
+    }
+    el.appendChild(acts);
+  }
+  return el;
+}
+
+const scrollBottom = () => { const s = $("#scroll"); s.style.scrollBehavior = "auto"; s.scrollTop = s.scrollHeight; };
+
+function renderMessages() {
+  const chat = activeChat(), box = $("#messages");
+  box.innerHTML = "";
+  const has = !!(chat && chat.messages.length);
+  $("#empty").classList.toggle("hidden", has);
+  if (has) chat.messages.forEach((m) => box.appendChild(messageNode(chat, m, busy && busy.msgId === m.id)));
+  $("#chatTitle").textContent = chat ? chat.title : "New chat";
+  scrollBottom();
+}
+
+function renderHeader() {
+  const p = activeProvider();
+  $("#modelName").textContent = p && state.lastModel ? state.lastModel : "No model selected";
+  $("#modelChip").classList.toggle("warn", !p || !p.keys.length);
+  $("#sbProvSub").textContent = state.providers.length ? `${state.providers.length} configured` : "None configured";
+  $("#footRight").textContent = p ? p.name : "";
+  const light = state.ui.theme === "light";
+  $("#themeSub").textContent = light ? "Light" : "Dark";
+  $("#themeBtn use").setAttribute("href", light ? "#i-sun" : "#i-moon");
+}
+
+function updateSend() {
+  const b = $("#sendBtn");
+  b.classList.toggle("stop", !!busy);
+  b.disabled = !busy && !$("#input").value.trim() && !pending.length;
+  b.title = busy ? "Stop" : "Send";
+  $("use", b).setAttribute("href", busy ? "#i-stop" : "#i-send");
+}
+
+const renderAll = () => { renderChatList(); renderMessages(); renderHeader(); updateSend(); };
+
+/* ---------- 4C: sending and streaming ---------- */
+function newChat() {
+  state.activeId = null; pending = []; renderPending(); renderAll(); closeDrawer(); $("#input").focus();
+}
+
+function ensureChat(title) {
+  let c = activeChat();
+  if (!c) {
+    c = { id: uid(), title: title.replace(/\s+/g, " ").slice(0, 50) || "New chat", createdAt: nowISO(), updatedAt: nowISO(), settings: { ...state.settings }, messages: [] };
+    state.chats.unshift(c); state.activeId = c.id;
+  }
+  return c;
+}
+
+const mkMsg = (role, text, attachments = []) => ({ id: uid(), role, text, attachments, ts: nowISO(), error: null, model: null, usage: null });
+
+function readyProvider() {
+  const p = activeProvider();
+  if (!p || !p.keys.length) { toast("Add a provider and an API key first", "err"); openProviders(); return null; }
+  if (!state.lastModel) { openPicker(); return null; }
+  return p;
+}
+
+function send() {
+  if (busy) { busy.ctrl.abort(); return; }
+  const text = $("#input").value.trim();
+  if (!text && !pending.length) return;
+  if (!readyProvider()) return;
+  const chat = ensureChat(text || pending[0].name);
+  chat.messages.push(mkMsg("user", text, pending));
+  pending = []; renderPending();
+  $("#input").value = ""; autoGrow();
+  generate(chat);
+}
+
+async function generate(chat) {
+  const provider = readyProvider();
+  if (!provider) return;
+  const model = state.lastModel, cs = chat.settings;
+  const history = chat.messages.filter((m) => m.role === "user" || (m.text && !m.error)).slice(-clampN(cs.contextWindow || 20, 1, 200));
+  const reply = mkMsg("assistant", ""); reply.model = model;
+  chat.messages.push(reply);
+  chat.updatedAt = nowISO();
+  const ctrl = new AbortController();
+  busy = { ctrl, chatId: chat.id, msgId: reply.id };
+  persist.chats(); renderAll();
+
+  let acc = "", frame = 0;
+  const paint = () => {
+    frame = 0;
+    const prose = $(`.msg[data-id="${reply.id}"] .prose`);
+    if (!prose) return;
+    const s = $("#scroll"), stick = s.scrollHeight - s.scrollTop - s.clientHeight < 90;
+    prose.innerHTML = markdown(acc);
+    if (stick) scrollBottom();
+  };
+  try {
+    const { key, index } = pickKey(provider);
+    const out = await runCompletion({
+      provider, key, model, turns: normalizeTurns(history), system: cs.system,
+      temperature: cs.temperature, maxTokens: cs.maxTokens, stream: cs.stream, signal: ctrl.signal,
+      onDelta: (d) => { acc += d; if (!frame) frame = requestAnimationFrame(paint); }
+    });
+    reply.text = out.text || acc; reply.usage = out.usage || null;
+    if (!out.aborted) bumpKey(provider, index);
+    if (!reply.text && !ctrl.signal.aborted) reply.error = "The model returned an empty reply.";
+  } catch (e) {
+    reply.text = acc;
+    if (!ctrl.signal.aborted && !e.aborted) {
+      reply.error = e.message || String(e);
+      if (e.rateLimit) { // move to the next key for the retry
+        bumpKey(provider, (keyCursor.get(provider.id) || 0) % provider.keys.length);
+        reply.error += " (rate limit: Retry will use the next saved key)";
+      }
+    }
+  }
+  cancelAnimationFrame(frame);
+  if (!reply.text && !reply.error) chat.messages = chat.messages.filter((m) => m !== reply);
+  busy = null;
+  persist.chats(); renderAll();
+}
+
+function regenerate(chat, m) {
+  if (busy) return toast("Wait for the current reply to finish", "err");
+  const i = chat.messages.indexOf(m);
+  if (i < 0 || !readyProvider()) return;
+  chat.messages = chat.messages.slice(0, i);
+  generate(chat);
+}
+
+async function editMessage(chat, m) {
+  if (busy) return toast("Wait for the current reply to finish", "err");
+  const v = await ask({ title: "Edit message", text: "Later messages will be removed.", input: m.text, ok: "Resend", multiline: true });
+  if (v == null || (!v.trim() && !m.attachments.length) || !readyProvider()) return;
+  m.text = v.trim();
+  chat.messages = chat.messages.slice(0, chat.messages.indexOf(m) + 1);
+  generate(chat);
+}
+
+/* ---------- 4D: attachments ---------- */
+const readAs = (file, how) => new Promise((res, rej) => {
+  const r = new FileReader();
+  r.onload = () => res(r.result); r.onerror = () => rej(new Error("Could not read " + file.name));
+  r[how](file);
+});
+
+async function shrinkImage(file) {
+  const url = await readAs(file, "readAsDataURL");
+  const img = new Image(); img.src = url; await img.decode();
+  const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+  if (k === 1 && file.size < 600000 && /png|jpeg|webp|gif/.test(file.type)) return { dataUrl: url, mime: file.type };
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+  return { dataUrl: c.toDataURL("image/jpeg", 0.85), mime: "image/jpeg" };
+}
+
+async function addFiles(files) {
+  for (const f of [...files]) {
+    if (pending.length >= 5) { toast("Maximum 5 attachments", "err"); break; }
+    try {
+      if (f.type.startsWith("image/")) pending.push(sanitizeAttachment({ kind: "image", name: f.name, ...(await shrinkImage(f)) }));
+      else if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) {
+        if (f.size > 3e6) throw new Error("PDF is larger than 3 MB");
+        pending.push(sanitizeAttachment({ kind: "pdf", name: f.name, b64: b64FromDataUrl(await readAs(f, "readAsDataURL")) }));
+      } else {
+        if (f.size > 500000) throw new Error("Text file is larger than 500 KB");
+        const text = await readAs(f, "readAsText");
+        if (text.includes("\u0000")) throw new Error("Unsupported binary file: " + f.name);
+        pending.push(sanitizeAttachment({ kind: "text", name: f.name, text }));
+      }
+    } catch (e) { toast(e.message || "Could not attach file", "err"); }
+  }
+  renderPending();
+}
+
+function renderPending() {
+  const bar = $("#attach-bar");
+  bar.innerHTML = ""; bar.classList.toggle("hidden", !pending.length);
+  pending.forEach((a, i) => {
+    const d = document.createElement("div"); d.className = "attach-item";
+    d.innerHTML = `${a.kind === "image" ? `<img src="${escapeHtml(a.dataUrl)}" alt="">` : ""}<span class="ai-name">${escapeHtml(a.name)}</span><button class="ai-x" aria-label="Remove">${icon("x")}</button>`;
+    $("button", d).onclick = () => { pending.splice(i, 1); renderPending(); };
+    bar.appendChild(d);
+  });
+  updateSend();
+}
+
+/* ---------- 4E: modals ---------- */
+function openModal(tpl, onClose) {
+  const el = $("#" + tpl).content.firstElementChild.cloneNode(true);
+  document.body.appendChild(el);
+  el.close = () => { if (!el.isConnected) return; el.remove(); if (onClose) onClose(); };
+  el.addEventListener("click", (e) => {
+    const act = e.target.closest("[data-act]");
+    if (e.target === el || (act && (act.dataset.act === "close" || act.dataset.act === "cancel"))) el.close();
+  });
+  return el;
+}
+const on = (root, act, fn) => $$(`[data-act="${act}"]`, root).forEach((b) => b.addEventListener("click", fn));
+
+/* resolves to true / the typed string, or null when cancelled */
+function ask({ title = "Confirm", text = "", input = null, ok = "Confirm", multiline = false }) {
+  return new Promise((resolve) => {
+    let result = null;
+    const m = openModal("tpl-confirm", () => resolve(result));
+    $("#cfTitle", m).textContent = title; $("#cfText", m).textContent = text; $("#cfOk", m).textContent = ok;
+    let inp = $("#cfInput", m);
+    if (input != null) {
+      if (multiline) { const t = document.createElement("textarea"); t.className = "inp"; t.id = "cfInput"; t.rows = 5; inp.replaceWith(t); inp = t; }
+      $("#cfField", m).classList.remove("hidden"); inp.value = input; inp.dir = "auto"; inp.focus();
+      if (!multiline) inp.onkeydown = (e) => { if (e.key === "Enter") $("#cfOk", m).click(); };
+    }
+    on(m, "ok", () => { result = input != null ? inp.value : true; m.close(); });
+  });
+}
+
+function openSettings() {
+  const chat = activeChat(), cur = chat ? chat.settings : state.settings;
+  const m = openModal("tpl-settings"), sw = $("#setStream", m);
+  const fill = (s) => {
+    $("#setSystem", m).value = s.system; $("#setTemp", m).value = s.temperature;
+    $("#setTempVal", m).textContent = Number(s.temperature).toFixed(2);
+    $("#setMax", m).value = s.maxTokens || ""; $("#setCtx", m).value = s.contextWindow;
+    sw.classList.toggle("on", s.stream); sw.setAttribute("aria-checked", s.stream);
+  };
+  fill(cur);
+  $("#setTemp", m).oninput = (e) => { $("#setTempVal", m).textContent = Number(e.target.value).toFixed(2); };
+  sw.onclick = () => sw.setAttribute("aria-checked", sw.classList.toggle("on"));
+  on(m, "reset", () => fill(defaultChatSettings()));
+  on(m, "save", () => {
+    const max = parseInt($("#setMax", m).value, 10);
+    const s = {
+      system: $("#setSystem", m).value.trim(), temperature: Number($("#setTemp", m).value),
+      maxTokens: max > 0 ? max : null, contextWindow: clampN($("#setCtx", m).value || 20, 1, 200),
+      stream: sw.classList.contains("on")
+    };
+    if (chat) { chat.settings = s; persist.chats(); }
+    state.settings = { ...s }; saveSettings(); m.close(); toast("Settings saved");
+  });
+}
+
+function useProvider(p, model) {
+  state.lastProviderId = p.id; state.lastModel = model || p.model; saveSettings(); renderHeader();
+}
+
+function openProviders() {
+  $$("[data-overlay]").forEach((o) => o.close && o.close());
+  closeDrawer();
+  const m = openModal("tpl-providers");
+  const draw = () => {
+    const q = $("#provSearch", m).value.toLowerCase(), list = $("#provList", m);
+    list.innerHTML = "";
+    state.providers.filter((p) => p.name.toLowerCase().includes(q)).forEach((p) => {
+      const r = document.createElement("div");
+      r.className = "list-row" + (p.id === state.lastProviderId ? " active" : ""); r.style.cursor = "pointer";
+      r.innerHTML = `<span class="dot-status ${p.keys.length ? "ok" : ""}"></span><div class="lr-main"><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.model || p.baseUrl)}</small></div><span class="badge-pill">${p.keys.length} key</span><div class="lr-actions"><button class="icon-btn" aria-label="Edit">${icon("pencil")}</button></div>`;
+      r.onclick = (e) => {
+        if (e.target.closest("button")) { m.close(); openProviderEdit(p); return; }
+        useProvider(p); draw(); toast(p.name + " selected");
+      };
+      list.appendChild(r);
+    });
+    if (!list.children.length) list.innerHTML = '<div class="sb-empty">No providers. Add one to start.</div>';
+  };
+  $("#provSearch", m).oninput = draw; draw();
+  on(m, "add", () => { m.close(); openPresetChooser(); });
+}
+
+function openPresetChooser() {
+  const m = document.createElement("div");
+  m.className = "overlay"; m.setAttribute("data-overlay", "");
+  m.innerHTML = `<div class="modal"><div class="modal-head"><h2>Choose a provider</h2><button class="icon-btn" aria-label="Close">${icon("x")}</button></div><div class="modal-body"><div class="list"></div></div></div>`;
+  m.close = () => m.remove();
+  m.onclick = (e) => { if (e.target === m) m.close(); };
+  $("button", m).onclick = () => m.close();
+  const custom = { name: "Custom", format: "openai", baseUrl: "", defaultModel: "" };
+  [...PRESETS, custom].forEach((p) => {
+    const b = document.createElement("button"); b.className = "list-row"; b.style.textAlign = "left";
+    b.innerHTML = `<span class="lr-main"><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.baseUrl || "Your own base URL")}</small></span>`;
+    b.onclick = () => { m.close(); openProviderEdit(newProviderFromPreset(p), true); };
+    $(".list", m).appendChild(b);
+  });
+  document.body.appendChild(m);
+}
+
+function openProviderEdit(original, isNew = false) {
+  const draft = { ...original, keys: [...original.keys] };
+  const m = openModal("tpl-provider-edit"), out = $("#peTestOut", m);
+  $("#peTitle", m).textContent = isNew ? "Add provider" : "Edit provider";
+  $("#peDelete", m).classList.toggle("hidden", isNew);
+  $("#peName", m).value = draft.name; $("#peFormat", m).value = draft.format;
+  $("#peBase", m).value = draft.baseUrl; $("#peModel", m).value = draft.model;
+  const preset = PRESETS.find((p) => p.baseUrl === draft.baseUrl);
+  $("#peNewKey", m).placeholder = "Paste an API key " + (preset ? `(${preset.keyHint})` : "");
+  $("#peNewKey", m).type = "password";
+  const drawKeys = () => {
+    const list = $("#peKeys", m); list.innerHTML = "";
+    draft.keys.forEach((k, i) => {
+      const r = document.createElement("div"); r.className = "list-row";
+      r.innerHTML = `<div class="lr-main"><b dir="ltr">${escapeHtml(maskKey(k))}</b></div><div class="lr-actions"><button class="icon-btn" aria-label="Remove key">${icon("trash")}</button></div>`;
+      $("button", r).onclick = () => { draft.keys.splice(i, 1); drawKeys(); };
+      list.appendChild(r);
+    });
+  };
+  drawKeys();
+  const takeKey = () => {
+    const inp = $("#peNewKey", m);
+    if (!inp.value.trim()) return true;
+    try { addKeyToProvider(draft, inp.value); inp.value = ""; drawKeys(); return true; }
+    catch (e) { toast(e.message, "err"); return false; }
+  };
+  const collect = () => {
+    if (!takeKey()) return false;
+    try { draft.baseUrl = normalizeBaseUrl($("#peBase", m).value); }
+    catch (e) { toast(e.message, "err"); return false; }
+    draft.name = $("#peName", m).value.trim() || "Provider";
+    draft.format = $("#peFormat", m).value; draft.model = $("#peModel", m).value.trim();
+    return true;
+  };
+  const note = (msg, bad) => { out.innerHTML = `<div class="${bad ? "err-card" : "file-pill"}" style="max-width:none" dir="auto"><span style="white-space:normal">${escapeHtml(msg)}</span></div>`; };
+  $("#peAddKey", m).onclick = takeKey;
+  $("#peFetch", m).onclick = async () => {
+    if (!collect()) return;
+    note("Loading models...");
+    try {
+      const ids = await fetchModels(draft, pickKey(draft).key);
+      modelCache.set(draft.id, ids);
+      let dl = $("#peModels", m);
+      if (!dl) { dl = document.createElement("datalist"); dl.id = "peModels"; m.appendChild(dl); $("#peModel", m).setAttribute("list", "peModels"); }
+      dl.innerHTML = ids.map((id) => `<option value="${escapeHtml(id)}">`).join("");
+      if (!$("#peModel", m).value) $("#peModel", m).value = ids[0];
+      note(`${ids.length} models loaded. Clear the model field to see all suggestions.`);
+    } catch (e) { note(e.message, true); }
+  };
+  $("#peTest", m).onclick = async () => {
+    if (!collect()) return;
+    note("Testing...");
+    try { const r = await testProvider(draft, draft.keys[0], draft.model); note("Connection OK. Reply: " + (r.sample || "(empty)")); }
+    catch (e) { note(e.message, true); }
+  };
+  on(m, "back", () => { m.close(); openProviders(); });
+  on(m, "save", () => {
+    if (!collect()) return;
+    const i = state.providers.findIndex((p) => p.id === draft.id);
+    if (i >= 0) state.providers[i] = draft; else state.providers.push(draft);
+    modelCache.delete(draft.id);
+    persist.providers(); useProvider(draft); m.close(); toast("Provider saved");
+  });
+  on(m, "delete", async () => {
+    if (!(await ask({ title: "Delete provider", text: `Delete "${original.name}" and its keys?`, ok: "Delete" }))) return;
+    state.providers = state.providers.filter((p) => p.id !== draft.id);
+    if (state.lastProviderId === draft.id) { state.lastProviderId = null; state.lastModel = ""; }
+    persist.providers(); saveSettings(); renderHeader(); m.close(); openProviders();
+  });
+}
+
+function openPicker() {
+  if (!state.providers.length) return openProviders();
+  closeDrawer();
+  const m = openModal("tpl-model-picker"), sel = $("#mpProvider", m), PER = 30;
+  let page = 0, ids = [];
+  sel.innerHTML = state.providers.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join("");
+  if (activeProvider()) sel.value = state.lastProviderId;
+  const prov = () => state.providers.find((p) => p.id === sel.value);
+  const choose = (id) => { const p = prov(); p.model = id; persist.providers(); useProvider(p, id); m.close(); };
+  const draw = () => {
+    const q = $("#mpSearch", m).value.toLowerCase(), f = ids.filter((x) => x.toLowerCase().includes(q));
+    const pages = Math.max(1, Math.ceil(f.length / PER));
+    page = clampN(page, 0, pages - 1);
+    const list = $("#mpList", m); list.innerHTML = "";
+    f.slice(page * PER, (page + 1) * PER).forEach((id) => {
+      const b = document.createElement("button"); b.className = "model-row" + (id === state.lastModel ? " sel" : "");
+      b.innerHTML = `<span class="mr-name" dir="ltr">${escapeHtml(id)}</span>`; b.onclick = () => choose(id); list.appendChild(b);
+    });
+    $("#mpInfo", m).textContent = `${page + 1} of ${pages} (${f.length})`;
+    $("#mpPrev", m).disabled = page === 0; $("#mpNext", m).disabled = page >= pages - 1;
+  };
+  const load = async (force) => {
+    const p = prov(), hint = $("#mpHint", m);
+    ids = modelCache.get(p.id) || [];
+    if (force || !ids.length) {
+      $("#mpList", m).innerHTML = '<div class="spin"></div>';
+      try { ids = await fetchModels(p, pickKey(p).key); modelCache.set(p.id, ids); hint.textContent = "Choose a model or type its id."; }
+      catch (e) { ids = p.model ? [p.model] : []; hint.textContent = e.message; }
+      if (p !== prov()) return;
+    }
+    draw();
+  };
+  sel.onchange = () => { page = 0; load(false); };
+  $("#mpSearch", m).oninput = () => { page = 0; draw(); };
+  $("#mpPrev", m).onclick = () => { page--; draw(); };
+  $("#mpNext", m).onclick = () => { page++; draw(); };
+  $("#mpUseManual", m).onclick = () => { const v = $("#mpManual", m).value.trim(); if (v) choose(v); };
+  $("#mpManual", m).onkeydown = (e) => { if (e.key === "Enter") $("#mpUseManual", m).click(); };
+  on(m, "refresh", () => load(true));
+  load(false);
+}
+
+/* ---------- 4F: chat actions and export ---------- */
+const transcript = (c, md) => c.messages.map((m) =>
+  (md ? `## ${m.role === "user" ? "User" : "Assistant"}\n\n` : `${m.role === "user" ? "User" : "Assistant"}: `) +
+  m.text + (m.attachments.length ? `\n[attachments: ${m.attachments.map((a) => a.name).join(", ")}]` : "")).join("\n\n");
+
+function download(name, data, type) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function openChatMenu() {
+  const c = activeChat();
+  if (!c) return openSettings();
+  const m = openModal("tpl-chat-menu");
+  const file = (c.title.replace(/[\\/:*?"<>|]+/g, "").trim() || "chat");
+  const act = (name, fn) => on(m, name, () => { m.close(); fn(); });
+  act("rename", async () => {
+    const v = await ask({ title: "Rename chat", input: c.title, ok: "Save" });
+    if (v && v.trim()) { c.title = v.trim().slice(0, 80); persist.chats(); renderAll(); }
+  });
+  act("export-md", () => download(file + ".md", `# ${c.title}\n\n${transcript(c, true)}\n`, "text/markdown"));
+  act("export-json", () => download(file + ".json", JSON.stringify(c, null, 2), "application/json"));
+  act("copy", () => copyText(transcript(c, false)));
+  act("settings", openSettings);
+  act("delete", async () => {
+    if (!(await ask({ title: "Delete chat", text: `Delete "${c.title}"?`, ok: "Delete" }))) return;
+    if (busy && busy.chatId === c.id) busy.ctrl.abort();
+    state.chats = state.chats.filter((x) => x !== c);
+    if (state.activeId === c.id) state.activeId = null;
+    persist.chats(); renderAll();
+  });
+}
+
+/* ---------- 4G: wiring ---------- */
+function autoGrow() {
+  const t = $("#input");
+  t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 220) + "px";
+  updateSend();
+}
+
+function init() {
+  loadAll();
+  const app = $("#app"), input = $("#input"), composer = $("#composer");
+  app.classList.toggle("collapsed", !!state.ui.sidebarCollapsed && !isMobile());
+  input.dir = "auto";
+
+  const toggleSidebar = () => {
+    if (isMobile()) { app.classList.remove("collapsed"); app.classList.toggle("drawer"); }
+    else { state.ui.sidebarCollapsed = app.classList.toggle("collapsed"); persist.ui(); }
+  };
+  $("#menuBtn").onclick = toggleSidebar;
+  $("#sidebarCloseBtn").onclick = toggleSidebar;
+  app.addEventListener("click", (e) => { if (e.target === app) closeDrawer(); });
+  $("#newChatBtn").onclick = newChat;
+  $("#providersBtn").onclick = openProviders;
+  $("#modelChip").onclick = openPicker;
+  $("#chatMenuBtn").onclick = openChatMenu;
+  $("#themeBtn").onclick = () => { applyTheme(state.ui.theme === "dark" ? "light" : "dark"); persist.ui(); renderHeader(); };
+
+  input.oninput = autoGrow;
+  input.onkeydown = (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !matchMedia("(pointer:coarse)").matches) {
+      e.preventDefault(); if (!busy) send();
+    }
+  };
+  input.onfocus = () => composer.classList.add("focus");
+  input.onblur = () => composer.classList.remove("focus");
+  input.onpaste = (e) => { const f = e.clipboardData && e.clipboardData.files; if (f && f.length) { e.preventDefault(); addFiles(f); } };
+  $("#sendBtn").onclick = send;
+  $("#attachBtn").onclick = () => $("#fileInput").click();
+  $("#fileInput").onchange = (e) => { addFiles(e.target.files).then(() => { e.target.value = ""; }); };
+  composer.ondragover = (e) => { e.preventDefault(); composer.classList.add("dropping"); };
+  composer.ondragleave = () => composer.classList.remove("dropping");
+  composer.ondrop = (e) => { e.preventDefault(); composer.classList.remove("dropping"); addFiles(e.dataTransfer.files); };
+
+  $$(".suggest button").forEach((b) => b.onclick = () => {
+    input.value = b.dataset.prompt.replace(/\\n/g, "\n"); autoGrow(); input.focus();
+  });
+  $("#messages").addEventListener("click", (e) => {
+    const b = e.target.closest(".cb-copy");
+    if (b) copyText($("code", b.closest(".codeblock")).textContent);
+  });
+  $("#lightbox").onclick = () => $("#lightbox").classList.add("hidden");
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      const o = $$("[data-overlay]").pop();
+      if (o) o.close();
+      else if (!$("#lightbox").classList.contains("hidden")) $("#lightbox").classList.add("hidden");
+      else if (app.classList.contains("drawer")) closeDrawer();
+      else if (busy) busy.ctrl.abort();
+    } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "o") { e.preventDefault(); newChat(); }
+  });
+  renderAll();
+}
+init();
+})();
+</script>
+</body>
+</html>
